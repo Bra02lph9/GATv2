@@ -1,10 +1,19 @@
 # Cyber GAT Deployment
 
 Ready-to-run inference project for the GATv2 model trained by `gat-cbs-professional.ipynb`.
-(reel time exucution ,in progress usin ZEEK)
+
+> **Project Status**
+>
+> ✅ Offline inference pipeline completed.
+>
+> ⏳ Remaining tasks before full real-time deployment:
+> - Connect the application to **Zeek** to automatically capture live network flows.
+> - Apply a small modification to `app.py` to continuously process incoming flows instead of static CSV files.
+>
+> Once these two steps are completed, the system will operate as a **real-time intrusion detection system (IDS)**.
 ## 1. Copy the trained artifacts
 
-From Kaggle, copy these files into `artifacts/`:
+From Kaggle, copy these files into `artifacts/`(already exict):
 
 - `gatv2_flow_classifier.pt`
 - `flow_preprocessor.joblib`
@@ -30,7 +39,8 @@ cyber_gat_deployment/
 │   ├── graph_builder.py
 │   └── predict.py
 ├── requirements.txt
-└── run_detection.py
+├──run_detection.py
+└── realtime_detection
 ```
 
 ## 2. Create the environment
@@ -71,47 +81,51 @@ Required identity columns:
 
 The program automatically inserts missing model features with neutral values, but reliable real-world inference requires reproducing as many UNSW-NB15 features as possible with the same definitions and units.
 
-## 4. Run detection
+## 4. Run the Application
+
+Launch the Streamlit interface:
 
 ```bash
-python run_detection.py
+streamlit run app.py
 ```
 
-Explicit command:
+After launching, the application will automatically open in your default web browser (typically at `http://localhost:8501`).
 
-```bash
-python run_detection.py \
-  --input data/new_network_flows.csv \
-  --output outputs/predictions.csv \
-  --artifacts artifacts
+Using the interface, you can:
+
+- Upload a network flow CSV file.
+- Run GATv2-based intrusion detection.
+- Visualize predictions and attack probabilities in real time.
+- Inspect flow-level classification results.
+- Download the prediction results as a CSV file if needed.
+
+---
+
+## 5. Detection Results
+
+The Streamlit interface displays the detection results interactively, including:
+
+- **Attack Probability**
+- **Prediction** (`0` = Normal, `1` = Attack)
+- **Decision**
+- **Threshold**
+- **Severity Level**
+
+Optionally, the results can also be exported as:
+
+```
+outputs/predictions.csv
 ```
 
-Force CPU:
+for further analysis or archival.
 
-```bash
-python run_detection.py --device cpu
-```
+---
 
-Override the saved threshold:
+## Important Deployment Notes
 
-```bash
-python run_detection.py --threshold 0.70
-```
-
-## 5. Output
-
-`outputs/predictions.csv` contains the original flow fields plus:
-
-- `attack_probability`
-- `prediction` (`0` normal, `1` attack)
-- `decision`
-- `threshold`
-- `severity`
-
-## Important deployment notes
-
-- Run the model on a **window of several flows**, not one isolated row. The GAT needs network context.
-- New IP addresses are supported because the graph and node indices are rebuilt for every inference window.
-- The saved threshold comes from validation data and may require recalibration on local traffic.
-- Start in monitoring mode. Do not automatically block traffic until false positives and false negatives have been reviewed.
-- A high score on UNSW-NB15 does not guarantee equal performance on another organization’s traffic because of domain shift.
+- Run the model on a **window containing multiple network flows**, not on a single isolated flow. The GAT model relies on graph context to make accurate predictions.
+- Previously unseen IP addresses are fully supported because the graph structure and node indices are rebuilt for every inference window.
+- The saved decision threshold was obtained during model validation and may require recalibration for deployment in different network environments.
+- Begin deployment in **monitoring mode** before enabling any automated response or traffic blocking.
+- High performance on the UNSW-NB15 dataset does not necessarily guarantee equivalent performance on another organization's network because of **domain shift**.
+- The current version performs **offline detection** through the Streamlit interface. Full real-time detection will be available after integrating **Zeek** and applying the remaining modifications to `app.py`.
